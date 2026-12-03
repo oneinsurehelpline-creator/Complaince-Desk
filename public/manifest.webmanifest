@@ -1,0 +1,22 @@
+{
+  "name": "ComplianceDesk · OneInsure",
+  "short_name": "ComplianceDesk",
+  "description": "Compliance obligations, deadlines, reminders and proof for the OneInsure compliance team.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#00243E",
+  "theme_color": "#00243E",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "My Tasks", "url": "./#/my", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Dashboard", "url": "./#/dashboard", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Calendar", "url": "./#/calendar", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

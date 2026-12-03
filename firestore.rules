@@ -1,0 +1,140 @@
+rules_version = '2';
+// ComplianceDesk – Firestore security rules (role-based).
+// User profiles live at users/{lower-case email}; roles: admin, lead, member, reviewer, viewer.
+// External users (external == true: auditors, consultants, CA firms) may only be member/reviewer.
+// They can read only the tasks they own or review (plus the comments/files shared with them),
+// and fetch – but never list – the cycle/obligation/prerequisite documents those tasks point to.
+// Their access ends at accessUntilMs. The Cloud Functions use the Admin SDK and bypass these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.email != null && request.auth.token.email_verified == true; }
+    function myId() { return request.auth.token.email.lower(); }
+    function profilePath() { return /databases/$(database)/documents/users/$(myId()); }
+    function me() { return get(profilePath()).data; }
+    function notExpired() { return me().get('accessUntilMs', 0) == 0 || request.time.toMillis() < me().get('accessUntilMs', 0); }
+    function active() { return signedIn() && exists(profilePath()) && me().get('active', true) != false && notExpired(); }
+    function staff() { return active() && me().get('external', false) != true; }      // OneInsure employees
+    function hasAnyRole(rs) { return active() && me().roles.hasAny(rs); }
+    function isAdmin() { return staff() && me().roles.hasAny(['admin']); }
+    function isManager() { return staff() && me().roles.hasAny(['admin', 'lead']); }
+    function isWorker() { return hasAnyRole(['admin', 'lead', 'member', 'reviewer']); }   // not view-only (staff or external)
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function onlyChanges(keys) { return changed().hasOnly(keys); }
+    function myTask(taskId) {
+      let t = get(/databases/$(database)/documents/tasks/$(taskId)).data;
+      return t.ownerId == myId() || t.get('reviewerId', null) == myId();
+    }
+
+    match /settings/{id} {
+      allow read: if active();
+      allow write: if isAdmin();
+    }
+
+    match /users/{id} {
+      allow read: if active();
+      allow create, update: if isAdmin() && id == id.lower()
+        // external users can never hold admin / lead / viewer roles
+        && (request.resource.data.get('external', false) != true || request.resource.data.roles.hasOnly(['member', 'reviewer']));
+      // Everyone may change their own notification preferences
+      allow update: if active() && id == myId() && onlyChanges(['notifyEmail', 'notifyPush', 'updatedAt']);
+      allow delete: if false;                      // deactivate instead
+    }
+
+    // Push device tokens (FCM). Written by the device owner, read only by Cloud Functions.
+    match /pushTokens/{token} {
+      allow read: if false;
+      allow create, update: if active() && request.resource.data.userId == myId() && request.resource.data.token == token;
+      allow delete: if active() && resource.data.userId == myId();
+    }
+
+    match /obligations/{id} {
+      allow get: if active();
+      allow list: if staff();
+      allow create, update: if isManager();
+      allow delete: if false;                      // deactivate instead
+    }
+
+    match /templates/{id} {
+      allow read: if staff();
+      allow create, update, delete: if isManager();
+    }
+
+    match /instances/{id} {
+      allow get: if active();
+      allow list: if staff();
+      allow create: if isManager();
+      // Leads manage cycles; staff working tasks may update the completion status it derives.
+      // (External users' completions are reconciled by the reconcileTask Cloud Function.)
+      allow update: if isManager() || (staff() && isWorker() && onlyChanges(['status', 'completedAt', 'onTime', 'updatedAt']));
+      allow delete: if false;
+    }
+
+    match /tasks/{id} {
+      allow get: if active();
+      // Staff list everything; external users only queries for their own tasks.
+      allow list: if staff() || resource.data.ownerId == myId() || resource.data.reviewerId == myId();
+      allow create: if isManager();
+      allow delete: if false;
+      allow update: if isManager()
+        // Recalculation of dependent task dates after a task closes (staff clients)
+        || (staff() && isWorker() && onlyChanges(['dueDate', 'updatedAt']))
+        // Owner works the task, but cannot reassign it, move its deadline, change its reviewer
+        // or approve it themselves when a separate reviewer is set (maker-checker).
+        || (isWorker() && resource.data.ownerId == myId()
+            && !changed().hasAny(['ownerId', 'reviewerId', 'manualDue', 'instanceId', 'obligationId', 'deps', 'anchor', 'offset', 'approvedBy', 'naApprovedBy'])
+            && !changed().hasAny(['dueDate'])
+            && request.resource.data.status != 'na'
+            && (request.resource.data.status != 'done' || resource.data.status == 'done'
+                || resource.data.get('reviewerId', null) == null || resource.data.reviewerId == resource.data.ownerId))
+        // Reviewer approves or sends back
+        || (isWorker() && resource.data.get('reviewerId', null) == myId()
+            && onlyChanges(['status', 'completedAt', 'approvedBy', 'rejection', 'reconcileRequestedAt', 'updatedAt']));
+    }
+
+    match /comments/{id} {
+      allow read: if staff() || myId() in resource.data.visibleTo;
+      allow create: if isWorker() && request.resource.data.userId == myId()
+        && (staff() || myTask(request.resource.data.taskId));
+      allow update, delete: if false;
+    }
+
+    match /files/{id} {
+      allow read: if staff() || myId() in resource.data.visibleTo;
+      allow create: if isWorker() && request.resource.data.uploadedBy == myId()
+        && (staff() || myTask(request.resource.data.taskId));
+      // Soft delete only, by Team Lead / Admin
+      allow update: if isManager() && onlyChanges(['deleted', 'deletedBy', 'deletedAt', 'deleteReason', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /audit/{id} {                            // immutable
+      allow read: if staff();
+      allow create: if active() && request.resource.data.userId == myId();
+      allow update, delete: if false;
+    }
+
+    match /notifications/{id} {
+      allow read: if active() && resource.data.userId == myId();
+      // 'force' (shows a push even while the app is open) is only for a user's own test notification
+      allow create: if active() && (request.resource.data.get('force', false) == false || request.resource.data.userId == myId());
+      allow update: if active() && resource.data.userId == myId() && onlyChanges(['read', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /reminderLog/{id} {
+      allow read: if staff();
+      allow create: if isManager();
+      allow update, delete: if false;
+    }
+
+    match /outbox/{id} {
+      allow read: if isAdmin();
+      // Queued emails may only go to an existing user's registered address.
+      allow create: if active() && request.resource.data.status == 'queued'
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.toUserId))
+        && get(/databases/$(database)/documents/users/$(request.resource.data.toUserId)).data.email == request.resource.data.to;
+      allow update, delete: if false;              // the Cloud Function updates status via Admin SDK
+    }
+  }
+}

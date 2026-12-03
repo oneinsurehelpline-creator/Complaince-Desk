@@ -1,0 +1,8 @@
+node_modules/
+functions/node_modules/
+functions/shared/
+functions/.env
+.firebase/
+*.log
+.firebaserc
+~$*

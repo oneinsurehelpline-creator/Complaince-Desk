@@ -1,0 +1,29 @@
+rules_version = '2';
+// ComplianceDesk – Storage rules. Files are write-once (never overwritten or deleted).
+// Staff can read every task's files; external users (auditors, consultants…) only the files of
+// tasks they own or review, until their access end date. Uses cross-service Firestore lookups.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function email() { return request.auth.token.email.lower(); }
+    function profile() { return /databases/(default)/documents/users/$(email()); }
+    function me() { return firestore.get(profile()).data; }
+    function active() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && firestore.exists(profile()) && me().get('active', true) != false
+        && (me().get('accessUntilMs', 0) == 0 || request.time.toMillis() < me().get('accessUntilMs', 0));
+    }
+    function staff() { return active() && me().get('external', false) != true; }
+    function worker() { return active() && me().roles.hasAny(['admin', 'lead', 'member', 'reviewer']); }
+    function myTask(taskId) {
+      let t = firestore.get(/databases/(default)/documents/tasks/$(taskId)).data;
+      return t.ownerId == email() || t.get('reviewerId', null) == email();
+    }
+
+    match /tasks/{taskId}/{fileName} {
+      allow read: if staff() || (active() && myTask(taskId));
+      allow create: if worker() && (staff() || myTask(taskId)) && request.resource.size < 20 * 1024 * 1024;
+      allow update, delete: if false;
+    }
+    match /{all=**} { allow read, write: if false; }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "compliance-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ComplianceDesk – compliance obligation tracker for the OneInsure compliance team",
+  "scripts": {
+    "dev": "node scripts/dev-server.js",
+    "test": "node scripts/test-engine.js"
+  }
+}

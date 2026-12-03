@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ComplianceDesk · OneInsure</title>
+  <meta name="description" content="ComplianceDesk – compliance obligations, deadlines, reminders and proof for the OneInsure compliance team.">
+  <meta name="color-scheme" content="light dark">
+  <!-- Theme before first paint (no flash): saved choice, else follow the system -->
+  <script>
+    try {
+      var t = localStorage.getItem('cdesk:theme');
+      if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+    } catch (e) { /* storage blocked – follow the system */ }
+  </script>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <!-- Installable app (PWA): manifest + icons. Required for push on iPhone (Add to Home Screen). -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#00243E">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ComplianceDesk">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <!-- Link previews (internal app – keep it out of search results) -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="ComplianceDesk · OneInsure">
+  <meta property="og:description" content="Every obligation, every deadline, every proof – in one place.">
+  <meta property="og:image" content="assets/icon-512.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+  <link rel="stylesheet" href="css/app.css">
+  <!-- SheetJS for Excel import/export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <div class="boot" aria-busy="true" aria-label="Loading ComplianceDesk">
+      <div class="boot-nav"></div>
+      <div class="boot-main">
+        <div class="sk" style="width:120px;height:12px"></div>
+        <div class="sk" style="width:min(420px,80%);height:32px"></div>
+        <div class="boot-row">
+          <div class="sk" style="height:128px;border-radius:12px"></div><div class="sk" style="height:128px;border-radius:12px"></div>
+          <div class="sk" style="height:128px;border-radius:12px"></div><div class="sk" style="height:128px;border-radius:12px"></div>
+        </div>
+        <div class="sk" style="height:320px;border-radius:12px"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
